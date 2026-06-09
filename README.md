@@ -1,8 +1,12 @@
-# Django Auto Setup
+# Django Setup Wizard 🧙‍♂️
 
 An automated Django project setup script that creates a complete Django REST Framework development environment in minutes.
 
-## Features
+[![Python](https://img.shields.io/badge/python-3.8+-blue.svg)](https://www.python.org/downloads/)
+[![Django](https://img.shields.io/badge/django-4.0+-green.svg)](https://www.djangoproject.com/)
+[![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+## ✨ Features
 
 - 🚀 **Fully Automated** - One command to set up everything
 - 🐍 **Virtual Environment** - Creates and configures Python virtual environment automatically
@@ -12,60 +16,59 @@ An automated Django project setup script that creates a complete Django REST Fra
 - ✅ **Verified Setup** - Tests that the server starts correctly
 - 📝 **Documentation** - Saves all important commands and information
 
-## Requirements
+## 📋 Requirements
 
-- Python 3.6 or higher
+- Python 3.8 or higher
 - pip (Python package installer)
 - Internet connection (for downloading packages)
 
-## Quick Start
+## 🚀 Quick Start
 
-### 1. Download the Script
-
-Save `django_auto_setup.py` to your home directory:
+### 1. Clone the Repository
 
 ```bash
-# Download or save the script to ~/django_auto_setup.py
+git clone https://github.com/vadim-cebanu/Django_setup_app.git
+cd Django_setup_app
 ```
 
 ### 2. Make it Executable (Optional)
 
 ```bash
-chmod +x ~/django_auto_setup.py
+chmod +x django_setup_wizard.py
 ```
 
 ### 3. Run the Script
 
 ```bash
-python3 ~/django_auto_setup.py
+python3 django_setup_wizard.py
 ```
 
 Or if you made it executable:
 
 ```bash
-~/django_auto_setup.py
+./django_setup_wizard.py
 ```
 
-### 4. Answer the Prompts
+### 4. Follow the Interactive Prompts
 
-The script will ask you:
+The wizard will ask you:
 - **Installation directory**: Where to create the project (e.g., `~/projects`)
 - **Project name**: Name for your Django project (e.g., `my_api`)
 - **Confirmation**: Confirm to proceed with installation
 
-### 5. Wait for Completion
+### 5. Wait for Completion ⏱️
 
-The script will:
-- Create a virtual environment
-- Install Django and Django REST Framework
-- Create the Django project
-- Configure settings
-- Run migrations
-- Start the development server
+The script will automatically:
+1. Create a virtual environment
+2. Install Django and Django REST Framework
+3. Create the Django project structure
+4. Configure DRF in settings
+5. Run database migrations
+6. Verify the setup by starting the development server
 
-The whole process takes 2-3 minutes.
+The whole process takes 2-3 minutes. ☕
 
-## What Gets Created
+## 📦 What Gets Created
 
 ```
 /your/chosen/location/
@@ -81,12 +84,16 @@ The whole process takes 2-3 minutes.
 └── {project_name}_info.txt      # Saved commands and info
 ```
 
-## Usage After Installation
+## 💻 Usage After Installation
 
 ### Activate Virtual Environment
 
 ```bash
+# Linux/macOS
 source /path/to/your/{project_name}_env/bin/activate
+
+# Windows
+\path\to\your\{project_name}_env\Scripts\activate
 ```
 
 ### Start Development Server
@@ -96,37 +103,37 @@ cd /path/to/your/{project_name}
 python manage.py runserver
 ```
 
-### Access Your Application
+### Access Your Application 🌐
 
 - **Main site**: http://127.0.0.1:8000/
 - **Admin panel**: http://127.0.0.1:8000/admin/
 - **API**: http://127.0.0.1:8000/api/ (after you configure routes)
 
-### Create Admin User
+### Create Admin User 👤
 
 ```bash
 python manage.py createsuperuser
 ```
 
-### Create New App
+### Create New App 📱
 
 ```bash
 python manage.py startapp api
 ```
 
-### Stop Server
+### Stop Server 🛑
 
 Press `Ctrl+C` in the terminal
 
-## Test Mode
+## 🧪 Test Mode
 
 Run the script in test mode to see what it does without actually installing:
 
 ```bash
-python3 ~/django_auto_setup.py --test
+python3 django_setup_wizard.py --test
 ```
 
-## Features in Detail
+## 🔍 Features in Detail
 
 ### Input Validation
 - Validates project names (must start with letter, alphanumeric + underscores only)
@@ -154,14 +161,14 @@ All important information is saved to `{project_name}_info.txt`:
 - Common Django commands
 - Server URLs
 
-## Troubleshooting
+## ❓ Troubleshooting
 
 ### Permission Issues
 
 If you get permission errors, ensure the script is executable:
 
 ```bash
-chmod +x ~/django_auto_setup.py
+chmod +x django_setup_wizard.py
 ```
 
 ### Python Not Found
@@ -198,6 +205,30 @@ sudo apt install python3-venv
 # Fedora
 sudo dnf install python3-venv
 ```
+
+## 🤝 Contributing
+
+Contributions are welcome! Feel free to:
+- Report bugs
+- Suggest new features
+- Submit pull requests
+
+## 📄 License
+
+This project is open source and available under the MIT License.
+
+## 👤 Author
+
+**Vadim Cebanu**
+- GitHub: [@vadim-cebanu](https://github.com/vadim-cebanu)
+
+## ⭐ Show Your Support
+
+Give a ⭐️ if this project helped you!
+
+---
+
+**Happy Coding!** 🎉
 
 ## Contributing
 

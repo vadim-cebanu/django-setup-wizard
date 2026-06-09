@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""
+"""y
 Automated setup script for Django + DRF projects
 """
 import os
@@ -205,6 +205,67 @@ def create_django_project(venv_path, project_path, project_name):
         return False
 
 
+def create_env_file(project_path, project_name):
+    """Create a sample .env file"""
+    print_info("Creating .env file...")
+    
+    from secrets import token_urlsafe
+    secret_key = token_urlsafe(50)
+    
+    env_content = f"""# Django Settings
+SECRET_KEY={secret_key}
+DEBUG=True
+ALLOWED_HOSTS=localhost,127.0.0.1
+
+# Database (optional - uncomment if using PostgreSQL)
+# DB_NAME=your_db_name
+# DB_USER=your_db_user
+# DB_PASSWORD=your_db_password
+# DB_HOST=localhost
+# DB_PORT=5432
+
+# Email Settings (optional)
+# EMAIL_HOST=smtp.gmail.com
+# EMAIL_PORT=587
+# EMAIL_HOST_USER=your_email@gmail.com
+# EMAIL_HOST_PASSWORD=your_password
+# EMAIL_USE_TLS=True
+"""
+    
+    env_path = os.path.join(project_path, '.env')
+    with open(env_path, 'w', encoding='utf-8') as f:
+        f.write(env_content)
+    
+    print_success(".env file created!")
+    
+    # Create .env.example without sensitive data
+    env_example_content = """# Django Settings
+SECRET_KEY=your-secret-key-here
+DEBUG=True
+ALLOWED_HOSTS=localhost,127.0.0.1
+
+# Database (optional)
+# DB_NAME=your_db_name
+# DB_USER=your_db_user
+# DB_PASSWORD=your_db_password
+# DB_HOST=localhost
+# DB_PORT=5432
+
+# Email Settings (optional)
+# EMAIL_HOST=smtp.gmail.com
+# EMAIL_PORT=587
+# EMAIL_HOST_USER=your_email@gmail.com
+# EMAIL_HOST_PASSWORD=your_password
+# EMAIL_USE_TLS=True
+"""
+    
+    env_example_path = os.path.join(project_path, '.env.example')
+    with open(env_example_path, 'w', encoding='utf-8') as f:
+        f.write(env_example_content)
+    
+    print_success(".env.example file created!")
+
+
 def configure_settings(project_path, project_name):
     """Configure settings.py for DRF"""
     print_info("Configuring settings.py for DRF...")
@@ -214,6 +275,29 @@ def configure_settings(project_path, project_name):
     try:
         with open(settings_path, 'r', encoding='utf-8') as f:
             content = f.read()
+        
+        # Add dotenv import at the top
+        if 'from pathlib import Path' in content:
+            content = content.replace(
+                'from pathlib import Path',
+                'from pathlib import Path\nimport os\nfrom dotenv import load_dotenv\n\n# Load environment variables from .env file\nload_dotenv()'
+            )
+        
+        # Replace SECRET_KEY with env variable
+        if "SECRET_KEY = " in content:
+            import re
+            content = re.sub(
+                r"SECRET_KEY = ['\"].*?['\"]",
+                "SECRET_KEY = os.getenv('SECRET_KEY', 'django-insecure-temporary-key')",
+                content
+            )
+        
+        # Replace DEBUG with env variable
+        if "DEBUG = " in content:
+            content = content.replace(
+                "DEBUG = True",
+                "DEBUG = os.getenv('DEBUG', 'True') == 'True'"
+            )
         
         # Add DRF and CORS to INSTALLED_APPS
         if 'INSTALLED_APPS' in content:
@@ -368,6 +452,98 @@ class HelloViewSet(viewsets.ViewSet):
     print_success("Sample ViewSet created in api/views.py!")
 
 
+def add_app_to_settings(project_path, project_name, app_name):
+    """Add an app to INSTALLED_APPS in settings.py"""
+    settings_path = os.path.join(project_path, project_name, 'settings.py')
+    
+    try:
+        with open(settings_path, 'r', encoding='utf-8') as f:
+            content = f.read()
+        
+        # Check if app already in INSTALLED_APPS
+        if f"'{app_name}'" in content or f'"{app_name}"' in content:
+            print_info(f"App '{app_name}' already in INSTALLED_APPS")
+            return True
+        
+        # Add app after 'api' or 'corsheaders'
+        if "'api'," in content:
+            content = content.replace(
+                "'api',",
+                f"'api',\n    '{app_name}',"
+            )
+        elif "'corsheaders'," in content:
+            content = content.replace(
+                "'corsheaders',",
+                f"'corsheaders',\n    '{app_name}',"
+            )
+        else:
+            print_warning(f"Could not automatically add '{app_name}' to INSTALLED_APPS")
+            return False
+        
+        with open(settings_path, 'w', encoding='utf-8') as f:
+            f.write(content)
+        
+        return True
+    except Exception as e:
+        print_error(f"Error adding '{app_name}' to settings: {e}")
+        return False
+
+
+def create_additional_apps(venv_path, project_path, project_name):
+    """Ask user to create additional apps"""
+    print_header("Additional Apps")
+    
+    create_more = input("Do you want to create additional apps in this project? (yes/no): ").strip().lower()
+    
+    if create_more not in ['yes', 'y']:
+        return
+    
+    python_cmd = get_python_command(venv_path)
+    manage_py = os.path.join(project_path, 'manage.py')
+    
+    created_apps = []
+    
+    while True:
+        app_name = input("\nEnter app name (or press Enter to finish): ").strip()
+        
+        if not app_name:
+            break
+        
+        # Validate app name
+        if not app_name.isidentifier():
+            print_warning("App name must be valid for Python (no spaces, special characters, can't start with number)")
+            continue
+        
+        if app_name in ['api', 'django', 'test', 'models', 'views', 'urls']:
+            print_warning(f"'{app_name}' may cause conflicts. Choose another name.")
+            continue
+        
+        # Check if app already exists
+        app_path = os.path.join(project_path, app_name)
+        if os.path.exists(app_path):
+            print_warning(f"App '{app_name}' already exists!")
+            continue
+        
+        # Create the app
+        print_info(f"Creating app '{app_name}'...")
+        result = run_command(f'"{python_cmd}" "{manage_py}" startapp {app_name}', cwd=project_path)
+        
+        if result:
+            # Add to INSTALLED_APPS
+            if add_app_to_settings(project_path, project_name, app_name):
+                print_success(f"App '{app_name}' created and added to settings!")
+                created_apps.append(app_name)
+            else:
+                print_warning(f"App '{app_name}' created but not added to settings automatically.")
+        else:
+            print_error(f"Failed to create app '{app_name}'")
+    
+    if created_apps:
+        print_success(f"\n{len(created_apps)} additional app(s) created: {', '.join(created_apps)}")
+    else:
+        print_info("No additional apps created.")
+
+
 def configure_urls(project_path, project_name):
     """Configure URLs for DRF"""
     print_info("Configuring URLs...")
@@ -454,6 +630,51 @@ def create_requirements_txt(venv_path, project_path):
     return False
 
 
+def create_gitignore(project_path):
+    """Create .gitignore file"""
+    print_info("Creating .gitignore...")
+    
+    gitignore_content = """# Python
+*.py[cod]
+__pycache__/
+*.so
+*.egg
+*.egg-info/
+dist/
+build/
+venv/
+env/
+ENV/
+
+# Django
+*.log
+db.sqlite3
+db.sqlite3-journal
+media/
+staticfiles/
+
+# Environment variables
+.env
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+"""
+    
+    gitignore_path = os.path.join(project_path, '.gitignore')
+    with open(gitignore_path, 'w', encoding='utf-8') as f:
+        f.write(gitignore_content)
+    
+    print_success(".gitignore created!")
+
+
 def create_readme(project_path, project_name):
     """Create README.md"""
     print_info("Creating README.md...")
@@ -473,6 +694,10 @@ Django project with Django REST Framework automatically generated.
    pip install -r requirements.txt
    ```
 
+3. Configure environment variables:
+   - Copy `.env.example` to `.env` (already done during setup)
+   - Update `.env` with your specific settings if needed
+
 ## Running
 
 ```bash
@@ -491,6 +716,8 @@ python manage.py runserver
 - `{project_name}/` - Main settings
 - `api/` - Sample app with API
 - `venv/` - Virtual environment
+- `.env` - Environment variables (SECRET_KEY, DEBUG, etc.)
+- `.env.example` - Template for environment variables
 - `manage.py` - Django management script
 
 ## Development
@@ -504,6 +731,15 @@ To create a new app:
 ```bash
 python manage.py startapp app_name
 ```
+
+## Environment Variables
+
+The project uses python-dotenv to load environment variables from `.env` file:
+- `SECRET_KEY` - Django secret key (auto-generated)
+- `DEBUG` - Debug mode (True/False)
+- `ALLOWED_HOSTS` - Comma-separated list of allowed hosts
+
+Add more variables as needed for your project.
 """
     
     with open(os.path.join(project_path, 'README.md'), 'w', encoding='utf-8') as f:
@@ -537,6 +773,48 @@ def start_server(venv_path, project_path):
         print_info("\nServer stopped.")
 
 
+def check_vscode_installed():
+    """Check if VS Code is installed"""
+    try:
+        # Try 'code' command
+        result = subprocess.run(
+            'code --version',
+            shell=True,
+            capture_output=True,
+            text=True,
+            check=False
+        )
+        if result.returncode == 0:
+            return True
+        return False
+    except Exception:
+        return False
+
+
+def open_in_vscode(project_path):
+    """Open project in VS Code in a new window"""
+    print_info("Opening VS Code...")
+    
+    try:
+        # Open in new window with -n flag
+        result = subprocess.run(
+            'code -n .',
+            shell=True,
+            cwd=project_path,
+            check=False
+        )
+        
+        if result.returncode == 0:
+            print_success("VS Code opened successfully!")
+            return True
+        else:
+            print_warning("Could not open VS Code automatically.")
+            return False
+    except Exception as e:
+        print_warning(f"Could not open VS Code: {e}")
+        return False
+
+
 def main():
     """Main function"""
     print_header("Django + DRF Setup Wizard")
@@ -544,6 +822,8 @@ def main():
     print("This script will create a complete Django project with:")
     print("  • Virtual environment")
     print("  • Django and Django REST Framework")
+    print("  • python-dotenv for environment variables")
+    print("  • .env file with secure configuration")
     print("  • Sample API app")
     print("  • Complete configuration")
     print("  • Migrations run")
@@ -559,17 +839,18 @@ def main():
     # 3. Get project name
     project_name = get_project_name()
     
-    # 4. Create project directory
-    project_path = os.path.abspath(os.path.join(install_path, project_name))
+    # 4. Use install_path as project directory (don't create extra folder)
+    project_path = os.path.abspath(install_path)
     
-    if os.path.exists(project_path):
-        overwrite = input(f"Directory '{project_path}' already exists. Do you want to overwrite it? (yes/no): ").strip().lower()
-        if overwrite not in ['yes', 'y']:
+    # Check if path is not empty
+    if os.listdir(project_path):
+        print_warning(f"Directory '{project_path}' is not empty!")
+        proceed = input("Do you want to continue and create the project here? (yes/no): ").strip().lower()
+        if proceed not in ['yes', 'y']:
             print_info("Cancelled by user.")
             sys.exit(0)
     
-    os.makedirs(project_path, exist_ok=True)
-    print_success(f"Project directory created: {project_path}")
+    print_success(f"Project will be created in: {project_path}")
     
     # 5. Create virtual environment
     print_header("Setting up virtual environment")
@@ -591,23 +872,30 @@ def main():
     print_header("Configuring DRF")
     configure_settings(project_path, project_name)
     
-    # 9. Create sample app
+    # 9. Create .env file
+    create_env_file(project_path, project_name)
+    
+    # 10. Create sample app
     create_sample_app(venv_path, project_path, project_name)
     
-    # 10. Configure URLs
+    # 11. Create additional apps (if user wants)
+    create_additional_apps(venv_path, project_path, project_name)
+    
+    # 12. Configure URLs
     configure_urls(project_path, project_name)
     
-    # 11. Run migrations
+    # 13. Run migrations
     print_header("Running migrations")
     if not run_migrations(venv_path, project_path):
         print_warning("Migrations encountered issues, but you can continue.")
     
-    # 12. Create helper files
+    # 14. Create helper files
     print_header("Creating helper files")
     create_requirements_txt(venv_path, project_path)
     create_readme(project_path, project_name)
+    create_gitignore(project_path)
     
-    # 13. Final summary
+    # 15. Final summary
     print_header("✓ Setup complete!")
     print(f"Project '{project_name}' was created successfully!\n")
     print(f"Location: {project_path}\n")
@@ -621,7 +909,18 @@ def main():
     print(f"  3. python manage.py runserver")
     print()
     
-    # 14. Ask if they want to start the server now
+    # 16. Ask if they want to open in VS Code
+    if check_vscode_installed():
+        open_vscode = input("Do you want to open this project in VS Code (new window)? (yes/no): ").strip().lower()
+        
+        if open_vscode in ['yes', 'y']:
+            open_in_vscode(project_path)
+            print()
+    else:
+        print_info("VS Code not found. You can open the project manually.")
+        print()
+    
+    # 17. Ask if they want to start the server now
     start_now = input("Do you want to start the server now for verification? (yes/no): ").strip().lower()
     
     if start_now in ['yes', 'y']:
