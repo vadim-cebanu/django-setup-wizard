@@ -217,19 +217,6 @@ SECRET_KEY={secret_key}
 DEBUG=True
 ALLOWED_HOSTS=localhost,127.0.0.1
 
-# Database (optional - uncomment if using PostgreSQL)
-# DB_NAME=your_db_name
-# DB_USER=your_db_user
-# DB_PASSWORD=your_db_password
-# DB_HOST=localhost
-# DB_PORT=5432
-
-# Email Settings (optional)
-# EMAIL_HOST=smtp.gmail.com
-# EMAIL_PORT=587
-# EMAIL_HOST_USER=your_email@gmail.com
-# EMAIL_HOST_PASSWORD=your_password
-# EMAIL_USE_TLS=True
 """
     
     env_path = os.path.join(project_path, '.env')
@@ -244,19 +231,7 @@ SECRET_KEY=your-secret-key-here
 DEBUG=True
 ALLOWED_HOSTS=localhost,127.0.0.1
 
-# Database (optional)
-# DB_NAME=your_db_name
-# DB_USER=your_db_user
-# DB_PASSWORD=your_db_password
-# DB_HOST=localhost
-# DB_PORT=5432
 
-# Email Settings (optional)
-# EMAIL_HOST=smtp.gmail.com
-# EMAIL_PORT=587
-# EMAIL_HOST_USER=your_email@gmail.com
-# EMAIL_HOST_PASSWORD=your_password
-# EMAIL_USE_TLS=True
 """
     
     env_example_path = os.path.join(project_path, '.env.example')
@@ -675,10 +650,27 @@ Thumbs.db
     print_success(".gitignore created!")
 
 
-def create_readme(project_path, project_name):
+def create_readme(project_path, project_name, docker_enabled=False):
     """Create README.md"""
     print_info("Creating README.md...")
-    
+
+    docker_section = ""
+    docker_structure = ""
+    if docker_enabled:
+        docker_section = """
+## Running with Docker
+
+```bash
+docker compose up --build
+```
+
+The app will be available at http://127.0.0.1:8000/
+"""
+        docker_structure = """- `Dockerfile` - Docker image definition
+- `docker-compose.yml` - Docker Compose service definition
+- `.dockerignore` - Files excluded from the Docker build context
+"""
+
     readme_content = f"""# {project_name}
 
 Django project with Django REST Framework automatically generated.
@@ -703,7 +695,7 @@ Django project with Django REST Framework automatically generated.
 ```bash
 python manage.py runserver
 ```
-
+{docker_section}
 ## API Endpoints
 
 - Admin: http://127.0.0.1:8000/admin/
@@ -719,7 +711,7 @@ python manage.py runserver
 - `.env` - Environment variables (SECRET_KEY, DEBUG, etc.)
 - `.env.example` - Template for environment variables
 - `manage.py` - Django management script
-
+{docker_structure}
 ## Development
 
 To create a superuser:
@@ -748,29 +740,230 @@ Add more variables as needed for your project.
     print_success("README.md created!")
 
 
-def start_server(venv_path, project_path):
-    """Start development server"""
-    print_header("Starting Django server...")
-    
-    python_cmd = get_python_command(venv_path)
-    manage_py = os.path.join(project_path, 'manage.py')
-    
-    print_success("Server starting at http://127.0.0.1:8000/")
-    print_info("Available endpoints:")
-    print("  • Admin: http://127.0.0.1:8000/admin/")
-    print("  • API Root: http://127.0.0.1:8000/api/")
-    print("  • Hello API: http://127.0.0.1:8000/api/hello/")
-    print("  • Status: http://127.0.0.1:8000/api/hello/status/")
-    print("\nPress Ctrl+C to stop the server\n")
-    
-    try:
-        subprocess.run(
-            f'"{python_cmd}" "{manage_py}" runserver',
+def check_docker_installed():
+    """Check if Docker is installed and available"""
+    result = subprocess.run(
+        'docker --version',
+        shell=True,
+        capture_output=True,
+        text=True,
+        check=False
+    )
+    return result.returncode == 0
+
+
+def check_docker_compose_installed():
+    """Check if Docker Compose (plugin or standalone) is available"""
+    result = subprocess.run(
+        'docker compose version',
+        shell=True,
+        capture_output=True,
+        text=True,
+        check=False
+    )
+    if result.returncode == 0:
+        return True
+
+    result = subprocess.run(
+        'docker-compose --version',
+        shell=True,
+        capture_output=True,
+        text=True,
+        check=False
+    )
+    return result.returncode == 0
+
+
+def detect_linux_package_manager():
+    """Detect the Linux distro's package manager"""
+    for pm in ('apt-get', 'dnf', 'yum', 'pacman', 'zypper'):
+        result = subprocess.run(
+            f'command -v {pm}',
             shell=True,
-            cwd=project_path
+            capture_output=True,
+            text=True,
+            check=False
         )
-    except KeyboardInterrupt:
-        print_info("\nServer stopped.")
+        if result.returncode == 0:
+            return pm
+    return None
+
+
+def print_docker_install_instructions():
+    """Print instructions on how to install Docker for the current OS"""
+    system = platform.system()
+
+    print_header("Docker Installation Instructions")
+
+    if system == 'Linux':
+        pm = detect_linux_package_manager()
+        print_info("Recommended: use Docker's official convenience script.")
+        print("  curl -fsSL https://get.docker.com -o get-docker.sh")
+        print("  sudo sh get-docker.sh")
+        print("  sudo usermod -aG docker $USER   # then log out/in\n")
+
+        if pm == 'apt-get':
+            print_info("Or manually with apt (Debian/Ubuntu):")
+            print("  sudo apt-get update")
+            print("  sudo apt-get install -y docker.io docker-compose-plugin")
+        elif pm in ('dnf', 'yum'):
+            print_info(f"Or manually with {pm} (Fedora/RHEL/CentOS):")
+            print(f"  sudo {pm} install -y docker docker-compose-plugin")
+        elif pm == 'pacman':
+            print_info("Or manually with pacman (Arch):")
+            print("  sudo pacman -S docker docker-compose")
+        elif pm == 'zypper':
+            print_info("Or manually with zypper (openSUSE):")
+            print("  sudo zypper install docker docker-compose")
+
+        print("\nAfter installing, start and enable the service:")
+        print("  sudo systemctl enable --now docker")
+
+    elif system == 'Darwin':
+        print_info("Install Docker Desktop for Mac:")
+        print("  https://www.docker.com/products/docker-desktop/")
+        print_info("Or via Homebrew:")
+        print("  brew install --cask docker")
+
+    elif system == 'Windows':
+        print_info("Install Docker Desktop for Windows:")
+        print("  https://www.docker.com/products/docker-desktop/")
+        print_info("Or via winget:")
+        print("  winget install Docker.DockerDesktop")
+        print_warning("WSL2 must be enabled for Docker Desktop to work.")
+
+    else:
+        print_info("Visit https://docs.docker.com/get-docker/ for instructions.")
+
+    print()
+
+
+def ensure_docker_available():
+    """Check Docker/Compose presence and guide the user if missing"""
+    print_header("Checking Docker")
+
+    docker_ok = check_docker_installed()
+    compose_ok = check_docker_compose_installed() if docker_ok else False
+
+    if docker_ok:
+        print_success("Docker is installed!")
+    else:
+        print_warning("Docker was not found on this system.")
+
+    if docker_ok and compose_ok:
+        print_success("Docker Compose is installed!")
+    elif docker_ok and not compose_ok:
+        print_warning("Docker Compose was not found.")
+
+    if not docker_ok or not compose_ok:
+        print_docker_install_instructions()
+
+    return docker_ok and compose_ok
+
+
+def create_dockerfile(project_path):
+    """Create a Dockerfile for the Django project"""
+    print_info("Creating Dockerfile...")
+
+    dockerfile_content = """FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \\
+    PYTHONUNBUFFERED=1
+
+WORKDIR /app
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir --upgrade pip \\
+    && pip install --no-cache-dir -r requirements.txt
+
+COPY . .
+
+EXPOSE 8000
+
+CMD ["python", "manage.py", "runserver", "0.0.0.0:8000"]
+"""
+
+    with open(os.path.join(project_path, 'Dockerfile'), 'w', encoding='utf-8') as f:
+        f.write(dockerfile_content)
+
+    print_success("Dockerfile created!")
+
+
+def create_docker_compose(project_path, project_name):
+    """Create a docker-compose.yml for the Django project (SQLite, single web service)"""
+    print_info("Creating docker-compose.yml...")
+
+    compose_content = f"""services:
+  web:
+    build: .
+    container_name: {project_name}_web
+    command: python manage.py runserver 0.0.0.0:8000
+    volumes:
+      - .:/app
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+"""
+
+    with open(os.path.join(project_path, 'docker-compose.yml'), 'w', encoding='utf-8') as f:
+        f.write(compose_content)
+
+    print_success("docker-compose.yml created!")
+
+
+def create_dockerignore(project_path):
+    """Create .dockerignore file"""
+    print_info("Creating .dockerignore...")
+
+    dockerignore_content = """venv/
+env/
+ENV/
+__pycache__/
+*.pyc
+*.pyo
+.git/
+.gitignore
+.env
+db.sqlite3
+db.sqlite3-journal
+media/
+staticfiles/
+.vscode/
+.idea/
+*.swp
+*.swo
+"""
+
+    with open(os.path.join(project_path, '.dockerignore'), 'w', encoding='utf-8') as f:
+        f.write(dockerignore_content)
+
+    print_success(".dockerignore created!")
+
+
+def setup_docker(project_path, project_name):
+    """Ask the user whether to set up Docker support and generate the needed files"""
+    print_header("Docker Setup")
+
+    want_docker = input("Do you want to set up Docker for this project? (yes/no): ").strip().lower()
+
+    if want_docker not in ['yes', 'y']:
+        print_info("Skipping Docker setup.")
+        return False
+
+    docker_ready = ensure_docker_available()
+
+    create_dockerfile(project_path)
+    create_docker_compose(project_path, project_name)
+    create_dockerignore(project_path)
+
+    if docker_ready:
+        print_success("Docker files created! You can now run: docker compose up --build")
+    else:
+        print_warning("Docker files created, but Docker itself isn't installed yet.")
+        print_info("Install Docker using the instructions above, then run: docker compose up --build")
+
+    return True
 
 
 def check_vscode_installed():
@@ -827,6 +1020,7 @@ def main():
     print("  • Sample API app")
     print("  • Complete configuration")
     print("  • Migrations run")
+    print("  • Optional Docker setup (Dockerfile, docker-compose.yml)")
     print()
     
     # 1. Check Python
@@ -892,10 +1086,13 @@ def main():
     # 14. Create helper files
     print_header("Creating helper files")
     create_requirements_txt(venv_path, project_path)
-    create_readme(project_path, project_name)
     create_gitignore(project_path)
-    
-    # 15. Final summary
+
+    # 15. Optional Docker setup
+    docker_enabled = setup_docker(project_path, project_name)
+    create_readme(project_path, project_name, docker_enabled)
+
+    # 16. Final summary
     print_header("✓ Setup complete!")
     print(f"Project '{project_name}' was created successfully!\n")
     print(f"Location: {project_path}\n")
@@ -909,24 +1106,19 @@ def main():
     print(f"  3. python manage.py runserver")
     print()
     
-    # 16. Ask if they want to open in VS Code
+    # 17. Ask if they want to open in VS Code
     if check_vscode_installed():
         open_vscode = input("Do you want to open this project in VS Code (new window)? (yes/no): ").strip().lower()
-        
+
         if open_vscode in ['yes', 'y']:
             open_in_vscode(project_path)
             print()
+
+        print_success("Setup completed successfully! Good luck with your project!")
+        sys.exit(0)
     else:
         print_info("VS Code not found. You can open the project manually.")
-        print()
-    
-    # 17. Ask if they want to start the server now
-    start_now = input("Do you want to start the server now for verification? (yes/no): ").strip().lower()
-    
-    if start_now in ['yes', 'y']:
-        start_server(venv_path, project_path)
-    else:
-        print_success("Setup completed! Good luck with your project!")
+        print_success("Setup completed successfully! Good luck with your project!")
 
 
 if __name__ == '__main__':
