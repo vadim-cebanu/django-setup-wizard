@@ -14,6 +14,7 @@ An automated Django project setup script that creates a complete Django REST Fra
 - ⚙️ **Pre-configured** - DRF already configured in settings.py
 - 🗄️ **Database Ready** - Runs all migrations automatically
 - ✅ **Verified Setup** - Tests that the server starts correctly
+- 🐳 **Optional Docker Support** - Generates a Dockerfile, docker-compose.yml, and .dockerignore on request
 - 📝 **Documentation** - Saves all important commands and information
 
 ## 📋 Requirements
@@ -64,7 +65,7 @@ The script will automatically:
 3. Create the Django project structure
 4. Configure DRF in settings
 5. Run database migrations
-6. Verify the setup by starting the development server
+6. Optionally set up Docker (Dockerfile, docker-compose.yml, .dockerignore)
 
 The whole process takes 2-3 minutes. ☕
 
@@ -81,6 +82,9 @@ The whole process takes 2-3 minutes. ☕
 │       ├── urls.py
 │       ├── wsgi.py
 │       └── asgi.py
+├── Dockerfile                    # (optional) Docker image definition
+├── docker-compose.yml            # (optional) Docker Compose service definition
+├── .dockerignore                 # (optional) Files excluded from the Docker build context
 └── {project_name}_info.txt      # Saved commands and info
 ```
 
@@ -160,6 +164,23 @@ All important information is saved to `{project_name}_info.txt`:
 - Activation commands
 - Common Django commands
 - Server URLs
+
+## 🐳 Docker Support
+
+During setup, the wizard will ask if you want to set up Docker for the project. If you accept, it will:
+
+- Check whether Docker and Docker Compose are installed, and print OS-specific install instructions if they're missing
+- Generate a `Dockerfile` (based on `python:3.12-slim`)
+- Generate a `docker-compose.yml` with a single `web` service running the dev server
+- Generate a `.dockerignore` to keep the build context clean
+
+Once created, you can run the project with:
+
+```bash
+docker compose up --build
+```
+
+The app will be available at http://127.0.0.1:8000/
 
 ## ❓ Troubleshooting
 
