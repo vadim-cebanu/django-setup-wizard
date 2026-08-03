@@ -9,13 +9,16 @@ An automated Django project setup script that creates a complete Django REST Fra
 ## ✨ Features
 
 - 🚀 **Fully Automated** - One command to set up everything
-- 🐍 **Virtual Environment** - Creates and configures Python virtual environment automatically
-- 🔧 **Django + DRF** - Installs Django and Django REST Framework
-- ⚙️ **Pre-configured** - DRF already configured in settings.py
+- 🐍 **Virtual Environment** - Creates and configures a Python virtual environment (`venv/`) automatically
+- 🔧 **Django + DRF** - Installs Django, Django REST Framework, django-cors-headers, and python-dotenv
+- ⚙️ **Pre-configured** - DRF, CORS, and `.env`-based settings already wired up in `settings.py`
+- 🔑 **Secure by Default** - Generates a random `SECRET_KEY` and stores it in `.env` (with a `.env.example` template)
+- 📱 **Sample API App** - Creates an `api` app with a working `HelloViewSet`, serializer, and routed URLs
+- ➕ **Additional Apps** - Optionally create more Django apps, auto-registered in `INSTALLED_APPS`
 - 🗄️ **Database Ready** - Runs all migrations automatically
-- ✅ **Verified Setup** - Tests that the server starts correctly
+- 📄 **Helper Files** - Generates `requirements.txt`, `.gitignore`, and a project-specific `README.md`
 - 🐳 **Optional Docker Support** - Generates a Dockerfile, docker-compose.yml, and .dockerignore on request
-- 📝 **Documentation** - Saves all important commands and information
+- 🧑‍💻 **VS Code Integration** - Offers to open the finished project in a new VS Code window
 
 ## 📋 Requirements
 
@@ -53,39 +56,51 @@ Or if you made it executable:
 ### 4. Follow the Interactive Prompts
 
 The wizard will ask you:
-- **Installation directory**: Where to create the project (e.g., `~/projects`)
+- **Installation directory**: Where to create the project (e.g., `~/projects/my_api`) — this becomes the project root itself, not a parent folder
 - **Project name**: Name for your Django project (e.g., `my_api`)
-- **Confirmation**: Confirm to proceed with installation
+- **Additional apps**: Whether you want to create more Django apps beyond the sample `api` app
+- **Docker support**: Whether to generate Docker files for the project
+- **VS Code**: Whether to open the finished project in VS Code (only asked if VS Code is detected)
 
 ### 5. Wait for Completion ⏱️
 
 The script will automatically:
-1. Create a virtual environment
-2. Install Django and Django REST Framework
+1. Create a virtual environment (`venv/`)
+2. Install Django, Django REST Framework, django-cors-headers, and python-dotenv
 3. Create the Django project structure
-4. Configure DRF in settings
-5. Run database migrations
-6. Optionally set up Docker (Dockerfile, docker-compose.yml, .dockerignore)
-
-The whole process takes 2-3 minutes. ☕
+4. Configure DRF, CORS, and environment-variable-based settings
+5. Generate a `.env` / `.env.example` with a secure random `SECRET_KEY`
+6. Create a sample `api` app with a working endpoint
+7. Optionally create additional apps
+8. Configure URL routing
+9. Run database migrations
+10. Generate `requirements.txt`, `.gitignore`, and a project `README.md`
+11. Optionally set up Docker (Dockerfile, docker-compose.yml, .dockerignore)
 
 ## 📦 What Gets Created
 
 ```
-/your/chosen/location/
-├── {project_name}_env/          # Virtual environment
-├── {project_name}/              # Django project
-│   ├── manage.py
-│   ├── db.sqlite3
-│   └── {project_name}/
-│       ├── settings.py          # DRF pre-configured
-│       ├── urls.py
-│       ├── wsgi.py
-│       └── asgi.py
+/your/chosen/location/            # This IS the project root (no extra nesting)
+├── venv/                         # Virtual environment
+├── manage.py
+├── db.sqlite3
+├── requirements.txt
+├── .gitignore
+├── .env                          # SECRET_KEY, DEBUG, ALLOWED_HOSTS
+├── .env.example                  # Template without sensitive values
+├── README.md                     # Generated docs for the new project
+├── {project_name}/
+│   ├── settings.py                # DRF, CORS, and .env pre-configured
+│   ├── urls.py                    # Wired to include api.urls
+│   ├── wsgi.py
+│   └── asgi.py
+├── api/                          # Sample app
+│   ├── views.py                   # HelloViewSet
+│   ├── serializers.py             # HelloSerializer
+│   └── urls.py
 ├── Dockerfile                    # (optional) Docker image definition
 ├── docker-compose.yml            # (optional) Docker Compose service definition
-├── .dockerignore                 # (optional) Files excluded from the Docker build context
-└── {project_name}_info.txt      # Saved commands and info
+└── .dockerignore                 # (optional) Files excluded from the Docker build context
 ```
 
 ## 💻 Usage After Installation
@@ -94,24 +109,25 @@ The whole process takes 2-3 minutes. ☕
 
 ```bash
 # Linux/macOS
-source /path/to/your/{project_name}_env/bin/activate
+source /path/to/your/project/venv/bin/activate
 
 # Windows
-\path\to\your\{project_name}_env\Scripts\activate
+\path\to\your\project\venv\Scripts\activate
 ```
 
 ### Start Development Server
 
 ```bash
-cd /path/to/your/{project_name}
+cd /path/to/your/project
 python manage.py runserver
 ```
 
 ### Access Your Application 🌐
 
-- **Main site**: http://127.0.0.1:8000/
 - **Admin panel**: http://127.0.0.1:8000/admin/
-- **API**: http://127.0.0.1:8000/api/ (after you configure routes)
+- **API root**: http://127.0.0.1:8000/api/
+- **Hello API**: http://127.0.0.1:8000/api/hello/
+- **Status check**: http://127.0.0.1:8000/api/hello/status/
 
 ### Create Admin User 👤
 
@@ -122,48 +138,42 @@ python manage.py createsuperuser
 ### Create New App 📱
 
 ```bash
-python manage.py startapp api
+python manage.py startapp app_name
 ```
 
 ### Stop Server 🛑
 
 Press `Ctrl+C` in the terminal
 
-## 🧪 Test Mode
-
-Run the script in test mode to see what it does without actually installing:
-
-```bash
-python3 django_setup_wizard.py --test
-```
-
 ## 🔍 Features in Detail
 
 ### Input Validation
-- Validates project names (must start with letter, alphanumeric + underscores only)
-- Checks for existing projects to prevent accidental overwrites
-- Validates directory paths
-
-### Safety Features
-- Won't overwrite existing projects
-- Checks for required tools (Python, pip, venv)
-- Verifies successful installation at each step
-- Provides clear error messages
+- Validates project and app names (must be a valid Python identifier)
+- Rejects names that could conflict with Django internals (`test`, `django`, `models`, `views`, `urls`)
+- Warns and asks for confirmation if the target directory already contains files
 
 ### Django REST Framework Pre-configuration
 
-The script automatically adds DRF to your Django settings:
-- Adds `'rest_framework'` to `INSTALLED_APPS`
-- Ready to create API endpoints immediately
+The script automatically adds to your Django settings:
+- `rest_framework` and `corsheaders` in `INSTALLED_APPS`
+- CORS middleware, with `CORS_ALLOW_ALL_ORIGINS = True` for development
+- A `REST_FRAMEWORK` config block (permissions, session auth, pagination)
+- `SECRET_KEY` and `DEBUG` read from environment variables via `python-dotenv`
+
+### Sample API App
+
+A `HelloViewSet` is generated in `api/views.py` with two endpoints:
+- `GET /api/hello/` - returns a welcome message
+- `GET /api/hello/status/` - returns an operational status check
 
 ### Information Preservation
 
-All important information is saved to `{project_name}_info.txt`:
-- Virtual environment path
-- Project location
-- Activation commands
+A `README.md` is generated inside the new project with:
+- Activation instructions
 - Common Django commands
-- Server URLs
+- API endpoint URLs
+- An overview of the generated file structure
+- Docker instructions (if Docker support was enabled)
 
 ## 🐳 Docker Support
 
@@ -250,23 +260,3 @@ Give a ⭐️ if this project helped you!
 ---
 
 **Happy Coding!** 🎉
-
-## Contributing
-
-Contributions are welcome! Please feel free to submit a Pull Request.
-
-## License
-
-This project is open source and available under the MIT License.
-
-## Author
-
-Created to simplify Django project setup and make it accessible for everyone.
-
-## Support
-
-If you encounter any issues or have questions, please open an issue on GitHub.
-
----
-
-**Happy Coding! 🚀**
