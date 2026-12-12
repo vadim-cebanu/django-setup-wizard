@@ -1158,7 +1158,8 @@ def main():
         print_success("Setup completed successfully! Good luck with your project!")
 
 
-if __name__ == '__main__':
+def cli():
+    """Entry point for both the script and the installed command"""
     try:
         main()
     except KeyboardInterrupt:
@@ -1169,3 +1170,7 @@ if __name__ == '__main__':
         import traceback
         traceback.print_exc()
         sys.exit(1)
+
+
+if __name__ == '__main__':
+    cli()

@@ -5,7 +5,7 @@ An automated Django project setup script that creates a complete Django REST Fra
 [![CI](https://github.com/vadim-cebanu/django-setup-wizard/actions/workflows/ci.yml/badge.svg)](https://github.com/vadim-cebanu/django-setup-wizard/actions/workflows/ci.yml)
 [![Python](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 [![Django](https://img.shields.io/badge/django-4.0+-green.svg)](https://www.djangoproject.com/)
-[![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![License](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/vadim-cebanu/django-setup-wizard/blob/main/LICENSE)
 
 ## ✨ Features
 
@@ -29,32 +29,30 @@ An automated Django project setup script that creates a complete Django REST Fra
 
 ## 🚀 Quick Start
 
-### 1. Clone the Repository
+### 1. Run the Wizard
+
+With [pipx](https://pipx.pypa.io/), no installation needed:
+
+```bash
+pipx run django-setup-wizard
+```
+
+Or install it with pip:
+
+```bash
+pip install django-setup-wizard
+django-setup-wizard
+```
+
+Or run it from source:
 
 ```bash
 git clone https://github.com/vadim-cebanu/django-setup-wizard.git
 cd django-setup-wizard
-```
-
-### 2. Make it Executable (Optional)
-
-```bash
-chmod +x django_setup_wizard.py
-```
-
-### 3. Run the Script
-
-```bash
 python3 django_setup_wizard.py
 ```
 
-Or if you made it executable:
-
-```bash
-./django_setup_wizard.py
-```
-
-### 4. Follow the Interactive Prompts
+### 2. Follow the Interactive Prompts
 
 The wizard will ask you:
 - **Installation directory**: Where to create the project (e.g., `~/projects/my_api`) — this becomes the project root itself, not a parent folder
@@ -63,7 +61,7 @@ The wizard will ask you:
 - **Docker support**: Whether to generate Docker files for the project
 - **VS Code**: Whether to open the finished project in VS Code (only asked if VS Code is detected)
 
-### 5. Wait for Completion ⏱️
+### 3. Wait for Completion ⏱️
 
 The script will automatically:
 1. Create a virtual environment (`venv/`)

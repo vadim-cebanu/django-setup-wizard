@@ -1,8 +1,13 @@
 #!/usr/bin/env bash
 # End-to-end smoke test: runs the wizard non-interactively, then checks the generated project.
+# Set WIZARD_CMD to test an installed command instead of the script.
 set -euo pipefail
 
-WIZARD="$(cd "$(dirname "$0")/.." && pwd)/django_setup_wizard.py"
+if [ -n "${WIZARD_CMD:-}" ]; then
+  WIZARD=("$WIZARD_CMD")
+else
+  WIZARD=(python3 "$(cd "$(dirname "$0")/.." && pwd)/django_setup_wizard.py")
+fi
 WORK="$(mktemp -d)"
 trap 'kill "${SERVER_PID:-}" 2>/dev/null || true; rm -rf "$WORK"' EXIT
 
@@ -11,8 +16,8 @@ PORT=8765
 
 # Answers, in order:
 #   path, "create it?" yes, project name "api" (must be rejected), then "demo_api",
-#   additional apps yes, app "shop", Enter to finish, Docker yes
-printf '%s\ny\napi\ndemo_api\ny\nshop\n\ny\n' "$PROJECT" | python3 "$WIZARD" | tee "$WORK/wizard.log"
+#   additional apps yes, app "shop", Enter to finish, Docker yes, VS Code no (asked only if installed)
+printf '%s\ny\napi\ndemo_api\ny\nshop\n\ny\nn\n' "$PROJECT" | "${WIZARD[@]}" | tee "$WORK/wizard.log"
 
 grep -q "'api' may cause conflicts" "$WORK/wizard.log" || { echo "FAIL: project name 'api' was not rejected"; exit 1; }
 
