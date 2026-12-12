@@ -2,7 +2,7 @@
 
 An automated Django project setup script that creates a complete Django REST Framework development environment in minutes.
 
-[![CI](https://github.com/vadim-cebanu/Django_setup_app/actions/workflows/ci.yml/badge.svg)](https://github.com/vadim-cebanu/Django_setup_app/actions/workflows/ci.yml)
+[![CI](https://github.com/vadim-cebanu/django-setup-wizard/actions/workflows/ci.yml/badge.svg)](https://github.com/vadim-cebanu/django-setup-wizard/actions/workflows/ci.yml)
 [![Python](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 [![Django](https://img.shields.io/badge/django-4.0+-green.svg)](https://www.djangoproject.com/)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -32,8 +32,8 @@ An automated Django project setup script that creates a complete Django REST Fra
 ### 1. Clone the Repository
 
 ```bash
-git clone https://github.com/vadim-cebanu/Django_setup_app.git
-cd Django_setup_app
+git clone https://github.com/vadim-cebanu/django-setup-wizard.git
+cd django-setup-wizard
 ```
 
 ### 2. Make it Executable (Optional)
