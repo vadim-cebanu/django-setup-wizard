@@ -2,7 +2,8 @@
 
 An automated Django project setup script that creates a complete Django REST Framework development environment in minutes.
 
-[![Python](https://img.shields.io/badge/python-3.8+-blue.svg)](https://www.python.org/downloads/)
+[![CI](https://github.com/vadim-cebanu/Django_setup_app/actions/workflows/ci.yml/badge.svg)](https://github.com/vadim-cebanu/Django_setup_app/actions/workflows/ci.yml)
+[![Python](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 [![Django](https://img.shields.io/badge/django-4.0+-green.svg)](https://www.djangoproject.com/)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
@@ -22,7 +23,7 @@ An automated Django project setup script that creates a complete Django REST Fra
 
 ## 📋 Requirements
 
-- Python 3.8 or higher
+- Python 3.10 or higher (Django 6 itself needs Python 3.12+; on 3.10/3.11 the wizard installs Django 5.2 LTS)
 - pip (Python package installer)
 - Internet connection (for downloading packages)
 
@@ -156,9 +157,10 @@ Press `Ctrl+C` in the terminal
 
 The script automatically adds to your Django settings:
 - `rest_framework` and `corsheaders` in `INSTALLED_APPS`
-- CORS middleware, with `CORS_ALLOW_ALL_ORIGINS = True` for development
-- A `REST_FRAMEWORK` config block (permissions, session auth, pagination)
-- `SECRET_KEY` and `DEBUG` read from environment variables via `python-dotenv`
+- CORS middleware: all origins allowed only while `DEBUG` is on, otherwise only the origins listed in `CORS_ALLOWED_ORIGINS`
+- A `REST_FRAMEWORK` config block (session auth, pagination; `AllowAny` in development, `IsAuthenticated` when `DEBUG` is off)
+- `SECRET_KEY`, `DEBUG`, `ALLOWED_HOSTS` and `CORS_ALLOWED_ORIGINS` read from `.env` via `python-dotenv`
+- No insecure fallback: the project refuses to start if `SECRET_KEY` is missing
 
 ### Sample API App
 
@@ -180,7 +182,7 @@ A `README.md` is generated inside the new project with:
 During setup, the wizard will ask if you want to set up Docker for the project. If you accept, it will:
 
 - Check whether Docker and Docker Compose are installed, and print OS-specific install instructions if they're missing
-- Generate a `Dockerfile` (based on `python:3.12-slim`)
+- Generate a `Dockerfile` (based on `python:3.12-slim`, running as a non-root user)
 - Generate a `docker-compose.yml` with a single `web` service running the dev server
 - Generate a `.dockerignore` to keep the build context clean
 
@@ -236,6 +238,16 @@ sudo apt install python3-venv
 # Fedora
 sudo dnf install python3-venv
 ```
+
+## 🧪 Testing
+
+An end-to-end smoke test runs the wizard non-interactively, then checks the generated project (settings, files, and the `/api/hello/` endpoints):
+
+```bash
+bash tests/smoke_test.sh
+```
+
+GitHub Actions runs it on every push and pull request, and once a week, on Python 3.10, 3.12 and 3.13, so a new Django release that breaks the wizard is caught early.
 
 ## 🤝 Contributing
 

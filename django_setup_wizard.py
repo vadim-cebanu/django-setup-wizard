@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""y
+"""
 Automated setup script for Django + DRF projects
 """
 import os
+import re
 import sys
 import subprocess
 import platform
@@ -37,11 +38,10 @@ def print_header(message):
 
 
 def run_command(command, cwd=None, check=True):
-    """Run a command and return the result"""
+    """Run a command (list of arguments, no shell) and return the result"""
     try:
         result = subprocess.run(
             command,
-            shell=True,
             cwd=cwd,
             check=check,
             capture_output=True,
@@ -49,9 +49,16 @@ def run_command(command, cwd=None, check=True):
         )
         return result
     except subprocess.CalledProcessError as e:
-        print_error(f"Error executing command: {command}")
+        print_error(f"Error executing command: {' '.join(command)}")
         print_error(f"Output: {e.stderr}")
         return None
+    except FileNotFoundError as e:
+        print_error(f"Command not found: {e}")
+        return None
+
+
+# Names that clash with Django internals or with the generated sample 'api' app
+RESERVED_NAMES = ['api', 'test', 'django', 'models', 'views', 'urls', 'rest_framework', 'corsheaders']
 
 
 def get_valid_path():
@@ -103,7 +110,7 @@ def get_project_name():
             continue
         
         # Check if it's not a Python reserved word
-        if name in ['test', 'django', 'models', 'views', 'urls']:
+        if name in RESERVED_NAMES:
             print_warning(f"'{name}' may cause conflicts. Choose another name.")
             continue
         
@@ -113,8 +120,8 @@ def get_project_name():
 def check_python_version():
     """Check Python version"""
     version = sys.version_info
-    if version.major < 3 or (version.major == 3 and version.minor < 8):
-        print_error("You need Python 3.8 or newer!")
+    if version.major < 3 or (version.major == 3 and version.minor < 10):
+        print_error("You need Python 3.10 or newer!")
         print_info(f"Your version: {version.major}.{version.minor}")
         return False
     print_success(f"Python version {version.major}.{version.minor}.{version.micro} ✓")
@@ -126,9 +133,7 @@ def create_virtual_environment(project_path):
     print_info("Creating virtual environment...")
     venv_path = os.path.join(project_path, 'venv')
     
-    result = run_command(f'python3 -m venv venv', cwd=project_path)
-    if result is None:
-        result = run_command(f'python -m venv venv', cwd=project_path)
+    result = run_command([sys.executable, '-m', 'venv', 'venv'], cwd=project_path)
     
     if result:
         print_success("Virtual environment created!")
@@ -136,14 +141,6 @@ def create_virtual_environment(project_path):
     else:
         print_error("Could not create virtual environment!")
         return None
-
-
-def get_pip_command(venv_path):
-    """Return the correct pip command for venv"""
-    if platform.system() == 'Windows':
-        return os.path.join(venv_path, 'Scripts', 'pip.exe')
-    else:
-        return os.path.join(venv_path, 'bin', 'pip')
 
 
 def get_python_command(venv_path):
@@ -158,23 +155,24 @@ def install_packages(venv_path, project_path):
     """Install Django and DRF"""
     print_info("Installing Django and Django REST Framework...")
     
-    pip_cmd = get_pip_command(venv_path)
+    python_cmd = get_python_command(venv_path)
+    pip_cmd = [python_cmd, '-m', 'pip']
     
-    # Upgrade pip
+    # Upgrade pip (via "python -m pip" so it also works on Windows)
     print_info("Upgrading pip...")
-    run_command(f'"{pip_cmd}" install --upgrade pip', cwd=project_path)
+    run_command(pip_cmd + ['install', '--upgrade', 'pip'], cwd=project_path)
     
-    # Install packages
+    # Install packages (major versions pinned so a new release can't silently break the wizard)
     packages = [
-        'django',
-        'djangorestframework',
-        'django-cors-headers',  # useful for APIs
-        'python-dotenv',  # for environment variables
+        'django>=5.2,<7',
+        'djangorestframework>=3.15,<4',
+        'django-cors-headers>=4.4,<5',  # useful for APIs
+        'python-dotenv>=1.0,<2',  # for environment variables
     ]
     
     for package in packages:
         print_info(f"Installing {package}...")
-        result = run_command(f'"{pip_cmd}" install {package}', cwd=project_path)
+        result = run_command(pip_cmd + ['install', package], cwd=project_path)
         if result:
             print_success(f"{package} installed!")
         else:
@@ -195,7 +193,7 @@ def create_django_project(venv_path, project_path, project_name):
         django_admin += '.exe'
     
     # Create project
-    result = run_command(f'"{django_admin}" startproject {project_name} .', cwd=project_path)
+    result = run_command([django_admin, 'startproject', project_name, '.'], cwd=project_path)
     
     if result:
         print_success(f"Django project '{project_name}' created!")
@@ -216,6 +214,7 @@ def create_env_file(project_path, project_name):
 SECRET_KEY={secret_key}
 DEBUG=True
 ALLOWED_HOSTS=localhost,127.0.0.1
+CORS_ALLOWED_ORIGINS=
 
 """
     
@@ -230,8 +229,7 @@ ALLOWED_HOSTS=localhost,127.0.0.1
 SECRET_KEY=your-secret-key-here
 DEBUG=True
 ALLOWED_HOSTS=localhost,127.0.0.1
-
-
+CORS_ALLOWED_ORIGINS=
 """
     
     env_example_path = os.path.join(project_path, '.env.example')
@@ -255,24 +253,38 @@ def configure_settings(project_path, project_name):
         if 'from pathlib import Path' in content:
             content = content.replace(
                 'from pathlib import Path',
-                'from pathlib import Path\nimport os\nfrom dotenv import load_dotenv\n\n# Load environment variables from .env file\nload_dotenv()'
+                'from pathlib import Path\nimport os\nfrom django.core.exceptions import ImproperlyConfigured\nfrom dotenv import load_dotenv\n\n# Load environment variables from .env file\nload_dotenv(Path(__file__).resolve().parent.parent / ".env")'
             )
         
         # Replace SECRET_KEY with env variable
-        if "SECRET_KEY = " in content:
-            import re
-            content = re.sub(
-                r"SECRET_KEY = ['\"].*?['\"]",
-                "SECRET_KEY = os.getenv('SECRET_KEY', 'django-insecure-temporary-key')",
-                content
-            )
+        # No insecure fallback: refuse to start without a key
+        content, n = re.subn(
+            r"SECRET_KEY = ['\"].*?['\"]",
+            lambda _: (
+                "SECRET_KEY = os.getenv('SECRET_KEY')\n"
+                "if not SECRET_KEY:\n"
+                "    raise ImproperlyConfigured('SECRET_KEY is not set. Add it to your .env file.')"
+            ),
+            content
+        )
+        if n != 1:
+            raise RuntimeError("could not find SECRET_KEY in settings.py")
         
-        # Replace DEBUG with env variable
-        if "DEBUG = " in content:
-            content = content.replace(
-                "DEBUG = True",
-                "DEBUG = os.getenv('DEBUG', 'True') == 'True'"
-            )
+        # DEBUG and ALLOWED_HOSTS from env variables
+        content, n = re.subn(
+            r"^DEBUG = True$",
+            "DEBUG = os.getenv('DEBUG', 'False').strip().lower() in ('1', 'true', 'yes')",
+            content, flags=re.MULTILINE
+        )
+        if n != 1:
+            raise RuntimeError("could not find DEBUG in settings.py")
+        content, n = re.subn(
+            r"^ALLOWED_HOSTS = \[\]$",
+            "ALLOWED_HOSTS = [h.strip() for h in os.getenv('ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',') if h.strip()]",
+            content, flags=re.MULTILINE
+        )
+        if n != 1:
+            raise RuntimeError("could not find ALLOWED_HOSTS in settings.py")
         
         # Add DRF and CORS to INSTALLED_APPS
         if 'INSTALLED_APPS' in content:
@@ -312,8 +324,10 @@ def configure_settings(project_path, project_name):
 
 # Django REST Framework Settings
 REST_FRAMEWORK = {
+    # Open during development, login required otherwise
     'DEFAULT_PERMISSION_CLASSES': [
-        'rest_framework.permissions.AllowAny',
+        'rest_framework.permissions.AllowAny' if DEBUG
+        else 'rest_framework.permissions.IsAuthenticated',
     ],
     'DEFAULT_AUTHENTICATION_CLASSES': [
         'rest_framework.authentication.SessionAuthentication',
@@ -322,8 +336,9 @@ REST_FRAMEWORK = {
     'PAGE_SIZE': 10,
 }
 
-# CORS Settings
-CORS_ALLOW_ALL_ORIGINS = True  # Only for development!
+# CORS Settings: all origins only in development, otherwise an explicit list from .env
+CORS_ALLOW_ALL_ORIGINS = DEBUG
+CORS_ALLOWED_ORIGINS = [o.strip() for o in os.getenv('CORS_ALLOWED_ORIGINS', '').split(',') if o.strip()]
 """
         content += drf_config
         
@@ -345,7 +360,7 @@ def create_sample_app(venv_path, project_path, project_name):
     manage_py = os.path.join(project_path, 'manage.py')
     
     # Create app
-    result = run_command(f'"{python_cmd}" "{manage_py}" startapp api', cwd=project_path)
+    result = run_command([python_cmd, manage_py, 'startapp', 'api'], cwd=project_path)
     
     if not result:
         print_warning("Could not create sample app, but main project is ok.")
@@ -395,7 +410,7 @@ class HelloSerializer(serializers.Serializer):
     views_content = """from rest_framework import viewsets
 from rest_framework.response import Response
 from rest_framework.decorators import action
-from datetime import datetime
+from django.utils import timezone
 from .serializers import HelloSerializer
 
 
@@ -407,7 +422,7 @@ class HelloViewSet(viewsets.ViewSet):
     def list(self, request):
         data = {
             'message': 'Welcome to your Django REST Framework API!',
-            'timestamp': datetime.now()
+            'timestamp': timezone.now()
         }
         serializer = HelloSerializer(data)
         return Response(serializer.data)
@@ -417,7 +432,7 @@ class HelloViewSet(viewsets.ViewSet):
         return Response({
             'status': 'operational',
             'message': 'API is working perfectly!',
-            'timestamp': datetime.now()
+            'timestamp': timezone.now()
         })
 """
     
@@ -489,7 +504,7 @@ def create_additional_apps(venv_path, project_path, project_name):
             print_warning("App name must be valid for Python (no spaces, special characters, can't start with number)")
             continue
         
-        if app_name in ['api', 'django', 'test', 'models', 'views', 'urls']:
+        if app_name in RESERVED_NAMES or app_name == project_name:
             print_warning(f"'{app_name}' may cause conflicts. Choose another name.")
             continue
         
@@ -501,7 +516,7 @@ def create_additional_apps(venv_path, project_path, project_name):
         
         # Create the app
         print_info(f"Creating app '{app_name}'...")
-        result = run_command(f'"{python_cmd}" "{manage_py}" startapp {app_name}', cwd=project_path)
+        result = run_command([python_cmd, manage_py, 'startapp', app_name], cwd=project_path)
         
         if result:
             # Add to INSTALLED_APPS
@@ -558,12 +573,15 @@ urlpatterns = [
                 content = '\n'.join(lines)
                 break
         
-        # Add API route if not already present
-        if 'urlpatterns = [' in content and "path('api/" not in content:
-            content = content.replace(
-                "path('admin/', admin.site.urls),",
-                "path('admin/', admin.site.urls),\n    path('api/', include('api.urls')),"
+        # Add API route (works with both 'admin/' and "admin/" quoting)
+        if not re.search(r"^\s*path\(['\"]api/", content, flags=re.MULTILINE):
+            content, n = re.subn(
+                r"(path\(['\"]admin/['\"],\s*admin\.site\.urls\),)",
+                r"\1\n    path('api/', include('api.urls')),",
+                content
             )
+            if n != 1:
+                raise RuntimeError("could not find the admin/ route in urls.py")
         
         with open(urls_path, 'w', encoding='utf-8') as f:
             f.write(content)
@@ -582,7 +600,7 @@ def run_migrations(venv_path, project_path):
     python_cmd = get_python_command(venv_path)
     manage_py = os.path.join(project_path, 'manage.py')
     
-    result = run_command(f'"{python_cmd}" "{manage_py}" migrate', cwd=project_path)
+    result = run_command([python_cmd, manage_py, 'migrate'], cwd=project_path)
     
     if result:
         print_success("Migrations completed successfully!")
@@ -596,10 +614,12 @@ def create_requirements_txt(venv_path, project_path):
     """Create requirements.txt"""
     print_info("Creating requirements.txt...")
     
-    pip_cmd = get_pip_command(venv_path)
-    result = run_command(f'"{pip_cmd}" freeze > requirements.txt', cwd=project_path)
+    python_cmd = get_python_command(venv_path)
+    result = run_command([python_cmd, '-m', 'pip', 'freeze'], cwd=project_path)
     
     if result:
+        with open(os.path.join(project_path, 'requirements.txt'), 'w', encoding='utf-8') as f:
+            f.write(result.stdout)
         print_success("requirements.txt created!")
         return True
     return False
@@ -876,7 +896,10 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir --upgrade pip \\
     && pip install --no-cache-dir -r requirements.txt
 
-COPY . .
+# Run as an unprivileged user instead of root
+RUN useradd --create-home --uid 1000 appuser
+COPY --chown=appuser:appuser . .
+USER appuser
 
 EXPOSE 8000
 
@@ -1062,30 +1085,38 @@ def main():
     if not create_django_project(venv_path, project_path, project_name):
         sys.exit(1)
     
+    # Steps that fail are collected here, so we never report a false success
+    problems = []
+    
     # 8. Configure settings
     print_header("Configuring DRF")
-    configure_settings(project_path, project_name)
+    if not configure_settings(project_path, project_name):
+        problems.append("settings.py could not be configured")
     
     # 9. Create .env file
     create_env_file(project_path, project_name)
     
     # 10. Create sample app
-    create_sample_app(venv_path, project_path, project_name)
+    sample_ok = create_sample_app(venv_path, project_path, project_name)
+    if not sample_ok:
+        problems.append("sample 'api' app was not created")
     
     # 11. Create additional apps (if user wants)
     create_additional_apps(venv_path, project_path, project_name)
     
-    # 12. Configure URLs
-    configure_urls(project_path, project_name)
+    # 12. Configure URLs (only when the sample app exists, otherwise include('api.urls') breaks the project)
+    if sample_ok and not configure_urls(project_path, project_name):
+        problems.append("URLs could not be configured")
     
     # 13. Run migrations
     print_header("Running migrations")
     if not run_migrations(venv_path, project_path):
-        print_warning("Migrations encountered issues, but you can continue.")
+        problems.append("migrations failed")
     
     # 14. Create helper files
     print_header("Creating helper files")
-    create_requirements_txt(venv_path, project_path)
+    if not create_requirements_txt(venv_path, project_path):
+        problems.append("requirements.txt could not be created")
     create_gitignore(project_path)
 
     # 15. Optional Docker setup
@@ -1093,6 +1124,13 @@ def main():
     create_readme(project_path, project_name, docker_enabled)
 
     # 16. Final summary
+    if problems:
+        print_header("⚠ Setup finished with problems")
+        for problem in problems:
+            print_error(problem)
+        print_info(f"Project files are in: {project_path}")
+        sys.exit(1)
+    
     print_header("✓ Setup complete!")
     print(f"Project '{project_name}' was created successfully!\n")
     print(f"Location: {project_path}\n")
@@ -1115,7 +1153,6 @@ def main():
             print()
 
         print_success("Setup completed successfully! Good luck with your project!")
-        sys.exit(0)
     else:
         print_info("VS Code not found. You can open the project manually.")
         print_success("Setup completed successfully! Good luck with your project!")
