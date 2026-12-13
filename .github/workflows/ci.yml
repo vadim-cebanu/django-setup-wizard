@@ -24,5 +24,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
+      - name: Run unit tests
+        run: python tests/test_wizard.py
       - name: Run wizard end to end
         run: bash tests/smoke_test.sh

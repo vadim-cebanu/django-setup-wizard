@@ -155,8 +155,10 @@ Press `Ctrl+C` in the terminal
 
 ### Input Validation
 - Validates project and app names (must be a valid Python identifier)
-- Rejects names that could conflict with Django internals (`test`, `django`, `models`, `views`, `urls`)
-- Warns and asks for confirmation if the target directory already contains files
+- Rejects Python reserved words (such as `class` or `import`)
+- Rejects names that could cause conflicts (`api`, `test`, `django`, `models`, `views`, `urls`, `rest_framework`, `corsheaders`)
+- Rejects app names already used by Django (`admin`, `auth`, `contenttypes`, `sessions`, `messages`, `staticfiles`)
+- Warns and asks for confirmation if the target directory already contains files, and keeps any file it replaces as a `.bak` copy
 
 ### Django REST Framework Pre-configuration
 

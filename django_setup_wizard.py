@@ -2,8 +2,10 @@
 """
 Automated setup script for Django + DRF projects
 """
+import keyword
 import os
 import re
+import shutil
 import sys
 import subprocess
 import platform
@@ -60,6 +62,26 @@ def run_command(command, cwd=None, check=True):
 # Names that clash with Django internals or with the generated sample 'api' app
 RESERVED_NAMES = ['api', 'test', 'django', 'models', 'views', 'urls', 'rest_framework', 'corsheaders']
 
+# Apps that Django installs by default: a second app with the same label breaks the project
+DJANGO_APP_NAMES = ['admin', 'auth', 'contenttypes', 'sessions', 'messages', 'staticfiles']
+
+
+def write_file(path, content):
+    """Write a generated file; an existing file with other content is kept as a .bak copy"""
+    path = Path(path)
+    if path.exists():
+        if path.read_bytes() == content.encode('utf-8'):
+            return
+        backup = path.with_name(f'{path.name}.bak')
+        number = 1
+        while backup.exists():
+            backup = path.with_name(f'{path.name}.bak{number}')
+            number += 1
+        shutil.copy2(path, backup)
+        print_warning(f"{path.name} already existed. Your version was saved as {backup.name}")
+    with open(path, 'w', encoding='utf-8') as f:
+        f.write(content)
+
 
 def get_valid_path():
     """Get a valid path from user"""
@@ -109,7 +131,10 @@ def get_project_name():
             print_warning("Name must be valid for Python (no spaces, special characters, can't start with number)")
             continue
         
-        # Check if it's not a Python reserved word
+        if keyword.iskeyword(name):
+            print_warning(f"'{name}' is a reserved word in Python. Choose another name.")
+            continue
+        
         if name in RESERVED_NAMES:
             print_warning(f"'{name}' may cause conflicts. Choose another name.")
             continue
@@ -219,8 +244,7 @@ CORS_ALLOWED_ORIGINS=
 """
     
     env_path = os.path.join(project_path, '.env')
-    with open(env_path, 'w', encoding='utf-8') as f:
-        f.write(env_content)
+    write_file(env_path, env_content)
     
     print_success(".env file created!")
     
@@ -233,8 +257,7 @@ CORS_ALLOWED_ORIGINS=
 """
     
     env_example_path = os.path.join(project_path, '.env.example')
-    with open(env_example_path, 'w', encoding='utf-8') as f:
-        f.write(env_example_content)
+    write_file(env_example_path, env_example_content)
     
     print_success(".env.example file created!")
 
@@ -504,6 +527,14 @@ def create_additional_apps(venv_path, project_path, project_name):
             print_warning("App name must be valid for Python (no spaces, special characters, can't start with number)")
             continue
         
+        if keyword.iskeyword(app_name):
+            print_warning(f"'{app_name}' is a reserved word in Python. Choose another name.")
+            continue
+        
+        if app_name in DJANGO_APP_NAMES:
+            print_warning(f"'{app_name}' is already used by an app included in Django. Choose another name.")
+            continue
+        
         if app_name in RESERVED_NAMES or app_name == project_name:
             print_warning(f"'{app_name}' may cause conflicts. Choose another name.")
             continue
@@ -618,8 +649,7 @@ def create_requirements_txt(venv_path, project_path):
     result = run_command([python_cmd, '-m', 'pip', 'freeze'], cwd=project_path)
     
     if result:
-        with open(os.path.join(project_path, 'requirements.txt'), 'w', encoding='utf-8') as f:
-            f.write(result.stdout)
+        write_file(os.path.join(project_path, 'requirements.txt'), result.stdout)
         print_success("requirements.txt created!")
         return True
     return False
@@ -650,6 +680,7 @@ staticfiles/
 
 # Environment variables
 .env
+.env.bak*
 
 # IDE
 .vscode/
@@ -664,8 +695,7 @@ Thumbs.db
 """
     
     gitignore_path = os.path.join(project_path, '.gitignore')
-    with open(gitignore_path, 'w', encoding='utf-8') as f:
-        f.write(gitignore_content)
+    write_file(gitignore_path, gitignore_content)
     
     print_success(".gitignore created!")
 
@@ -750,12 +780,12 @@ The project uses python-dotenv to load environment variables from `.env` file:
 - `SECRET_KEY` - Django secret key (auto-generated)
 - `DEBUG` - Debug mode (True/False)
 - `ALLOWED_HOSTS` - Comma-separated list of allowed hosts
+- `CORS_ALLOWED_ORIGINS` - Comma-separated list of allowed origins when `DEBUG` is off
 
 Add more variables as needed for your project.
 """
     
-    with open(os.path.join(project_path, 'README.md'), 'w', encoding='utf-8') as f:
-        f.write(readme_content)
+    write_file(os.path.join(project_path, 'README.md'), readme_content)
     
     print_success("README.md created!")
 
@@ -906,8 +936,7 @@ EXPOSE 8000
 CMD ["python", "manage.py", "runserver", "0.0.0.0:8000"]
 """
 
-    with open(os.path.join(project_path, 'Dockerfile'), 'w', encoding='utf-8') as f:
-        f.write(dockerfile_content)
+    write_file(os.path.join(project_path, 'Dockerfile'), dockerfile_content)
 
     print_success("Dockerfile created!")
 
@@ -929,8 +958,7 @@ def create_docker_compose(project_path, project_name):
       - .env
 """
 
-    with open(os.path.join(project_path, 'docker-compose.yml'), 'w', encoding='utf-8') as f:
-        f.write(compose_content)
+    write_file(os.path.join(project_path, 'docker-compose.yml'), compose_content)
 
     print_success("docker-compose.yml created!")
 
@@ -948,6 +976,7 @@ __pycache__/
 .git/
 .gitignore
 .env
+.env.bak*
 db.sqlite3
 db.sqlite3-journal
 media/
@@ -958,8 +987,7 @@ staticfiles/
 *.swo
 """
 
-    with open(os.path.join(project_path, '.dockerignore'), 'w', encoding='utf-8') as f:
-        f.write(dockerignore_content)
+    write_file(os.path.join(project_path, '.dockerignore'), dockerignore_content)
 
     print_success(".dockerignore created!")
 
@@ -1062,6 +1090,7 @@ def main():
     # Check if path is not empty
     if os.listdir(project_path):
         print_warning(f"Directory '{project_path}' is not empty!")
+        print_info("Existing files that the wizard needs to replace (such as README.md or .env) are kept as .bak copies.")
         proceed = input("Do you want to continue and create the project here? (yes/no): ").strip().lower()
         if proceed not in ['yes', 'y']:
             print_info("Cancelled by user.")
