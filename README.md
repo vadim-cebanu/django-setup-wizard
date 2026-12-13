@@ -24,9 +24,12 @@ An automated Django project setup script that creates a complete Django REST Fra
 
 ## 📋 Requirements
 
-- Python 3.10 or higher (Django 6 itself needs Python 3.12+; on 3.10/3.11 the wizard installs Django 5.2 LTS)
+- Python 3.10 or higher
 - pip (Python package installer)
 - Internet connection (for downloading packages)
+
+> [!NOTE]
+> Django 6 needs Python 3.12+. On Python 3.10 and 3.11 the wizard installs Django 5.2 LTS instead.
 
 ## 🚀 Quick Start
 
@@ -61,6 +64,9 @@ The wizard will ask you:
 - **Additional apps**: Whether you want to create more Django apps beyond the sample `api` app
 - **Docker support**: Whether to generate Docker files for the project
 - **VS Code**: Whether to open the finished project in VS Code (only asked if VS Code is detected)
+
+> [!TIP]
+> Choose a new or empty folder. The wizard creates the project directly in it, not in a subfolder.
 
 ### 3. Wait for Completion ⏱️
 
@@ -192,6 +198,9 @@ docker compose up --build
 ```
 
 The app will be available at http://127.0.0.1:8000/
+
+> [!WARNING]
+> The generated project is set up for development: `DEBUG=True` in `.env`, and Docker runs Django's development server. Before deploying, set `DEBUG=False`, configure `ALLOWED_HOSTS`, and use a production server such as Gunicorn.
 
 ## ❓ Troubleshooting
 
