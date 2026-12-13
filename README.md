@@ -2,9 +2,10 @@
 
 An automated Django project setup script that creates a complete Django REST Framework development environment in minutes.
 
+[![PyPI](https://img.shields.io/pypi/v/django-setup-wizard.svg)](https://pypi.org/project/django-setup-wizard/)
 [![CI](https://github.com/vadim-cebanu/django-setup-wizard/actions/workflows/ci.yml/badge.svg)](https://github.com/vadim-cebanu/django-setup-wizard/actions/workflows/ci.yml)
 [![Python](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
-[![Django](https://img.shields.io/badge/django-4.0+-green.svg)](https://www.djangoproject.com/)
+[![Django](https://img.shields.io/badge/django-5.2%20%7C%206-green.svg)](https://www.djangoproject.com/)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/vadim-cebanu/django-setup-wizard/blob/main/LICENSE)
 
 ## ✨ Features
